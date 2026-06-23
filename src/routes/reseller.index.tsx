@@ -1,12 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, useEffect } from "react";
-import { Wifi, DollarSign, TrendingUp, Clock, CheckCircle2, AlertTriangle, ChevronRight, X, AlertCircle } from "lucide-react";
+import { Wifi, DollarSign, TrendingUp, Clock, CheckCircle2, AlertTriangle, ChevronRight, X, AlertCircle, Check, Loader2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useMacBindings, useRecharges, useCommissionConfigs } from "@/lib/use-mac-reseller";
+import { useMacBindings, useRecharges, useCommissionConfigs, updateRecharge } from "@/lib/use-mac-reseller";
 import { useResellerSession } from "@/lib/use-reseller-auth";
 import { bdt, toBn } from "@/lib/isp-data";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/reseller/")({
   component: ResellerDashboard,
@@ -33,8 +34,18 @@ function ResellerDashboard() {
   const commissions = useCommissionConfigs();
   const [showChart, setShowChart] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
+  const [markingPaid, setMarkingPaid] = useState<Set<string>>(new Set());
 
   useEffect(() => { setShowChart(true); }, []);
+
+  const handleMarkPaid = (id: string, month: string) => {
+    setMarkingPaid((prev) => new Set(prev).add(id));
+    setTimeout(() => {
+      updateRecharge(id, { status: "paid", paidAt: new Date().toISOString().slice(0, 10) });
+      setMarkingPaid((prev) => { const s = new Set(prev); s.delete(id); return s; });
+      toast.success(`${month} রিচার্জ পরিশোধিত হিসেবে চিহ্নিত হয়েছে`);
+    }, 600);
+  };
 
   const myId = session?.id ?? -1;
   const myBindings = useMemo(() => allBindings.filter((b) => b.resellerId === myId), [allBindings, myId]);
@@ -118,20 +129,40 @@ function ResellerDashboard() {
                       বকেয়া / আংশিক রিচার্জ ({urgentRecharges.length}টি)
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {urgentRecharges.map((r) => (
-                        <button
-                          key={r.id}
-                          onClick={() => nav({ to: "/reseller/recharge" })}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 shadow-sm transition hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-900/40 dark:text-rose-300 dark:hover:bg-rose-900/70"
-                        >
-                          <span className={`inline-block h-2 w-2 rounded-full flex-shrink-0 ${r.status === "due" ? "bg-rose-500" : "bg-blue-500"}`} />
-                          {r.month}
-                          <span className="opacity-60">·</span>
-                          {bdt(r.amount)}
-                          <span className="opacity-60">·</span>
-                          <span className="opacity-70">{r.status === "due" ? "বকেয়া" : "আংশিক"}</span>
-                        </button>
-                      ))}
+                      {urgentRecharges.map((r) => {
+                        const loading = markingPaid.has(r.id);
+                        return (
+                          <div
+                            key={r.id}
+                            className="inline-flex items-stretch rounded-lg border border-rose-200 bg-white shadow-sm overflow-hidden dark:border-rose-700 dark:bg-rose-900/40"
+                          >
+                            <button
+                              onClick={() => nav({ to: "/reseller/recharge" })}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-900/60"
+                            >
+                              <span className={`inline-block h-2 w-2 rounded-full flex-shrink-0 ${r.status === "due" ? "bg-rose-500" : "bg-blue-500"}`} />
+                              {r.month}
+                              <span className="opacity-50">·</span>
+                              {bdt(r.amount)}
+                              <span className="opacity-50">·</span>
+                              <span className="opacity-70">{r.status === "due" ? "বকেয়া" : "আংশিক"}</span>
+                            </button>
+                            <div className="w-px bg-rose-200 dark:bg-rose-700" />
+                            <button
+                              disabled={loading}
+                              onClick={() => handleMarkPaid(r.id, r.month)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+                              title="পরিশোধিত হিসেবে চিহ্নিত করুন"
+                            >
+                              {loading
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <Check className="h-3 w-3" />
+                              }
+                              পরিশোধ
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
