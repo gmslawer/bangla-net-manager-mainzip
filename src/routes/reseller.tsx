@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { LogOut, Bell, Sun, Moon, Wifi, LayoutDashboard, FileText, DollarSign, BarChart3, Settings, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useResellerSession, resellerLogout } from "@/lib/use-reseller-auth";
+import { useMacBindings, useRecharges } from "@/lib/use-mac-reseller";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/reseller")({
@@ -10,18 +11,20 @@ export const Route = createFileRoute("/reseller")({
   component: ResellerLayout,
 });
 
-const NAV = [
-  { icon: <LayoutDashboard className="h-4 w-4" />, label: "ড্যাশবোর্ড", to: "/reseller" },
-  { icon: <Wifi className="h-4 w-4" />, label: "MAC বাইন্ডিং", to: "/reseller/mac" },
-  { icon: <DollarSign className="h-4 w-4" />, label: "রিচার্জ", to: "/reseller/recharge" },
-  { icon: <FileText className="h-4 w-4" />, label: "কমিশন", to: "/reseller/commission" },
-  { icon: <BarChart3 className="h-4 w-4" />, label: "রিপোর্ট", to: "/reseller/report" },
-  { icon: <Settings className="h-4 w-4" />, label: "সেটিংস", to: "/reseller/settings" },
-];
+function Badge({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
 
 function ResellerLayout() {
   const nav = useNavigate();
   const session = useResellerSession();
+  const allMacs = useMacBindings();
+  const allRecharges = useRecharges();
   const [dark, setDark] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isClient, setIsClient] = useState(false);
@@ -46,6 +49,20 @@ function ResellerLayout() {
       </div>
     );
   }
+
+  const rid = session.id;
+  const urgentMacs = allMacs.filter((m) => m.resellerId === rid && (m.status === "expired" || m.status === "suspended")).length;
+  const urgentRecharges = allRecharges.filter((r) => r.resellerId === rid && (r.status === "due" || r.status === "partial")).length;
+  const totalAlerts = urgentMacs + urgentRecharges;
+
+  const NAV = [
+    { icon: <LayoutDashboard className="h-4 w-4" />, label: "ড্যাশবোর্ড", to: "/reseller", badge: 0 },
+    { icon: <Wifi className="h-4 w-4" />, label: "MAC বাইন্ডিং", to: "/reseller/mac", badge: urgentMacs },
+    { icon: <DollarSign className="h-4 w-4" />, label: "রিচার্জ", to: "/reseller/recharge", badge: urgentRecharges },
+    { icon: <FileText className="h-4 w-4" />, label: "কমিশন", to: "/reseller/commission", badge: 0 },
+    { icon: <BarChart3 className="h-4 w-4" />, label: "রিপোর্ট", to: "/reseller/report", badge: 0 },
+    { icon: <Settings className="h-4 w-4" />, label: "সেটিংস", to: "/reseller/settings", badge: 0 },
+  ];
 
   const handleLogout = () => {
     resellerLogout();
@@ -92,6 +109,7 @@ function ResellerLayout() {
             >
               {item.icon}
               {item.label}
+              <Badge count={item.badge} />
             </Link>
           ))}
         </nav>
@@ -113,7 +131,14 @@ function ResellerLayout() {
             <Button variant="ghost" size="icon" onClick={() => setDark((v) => !v)}>
               {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </Button>
-            <Button variant="ghost" size="icon"><Bell className="h-5 w-5" /></Button>
+            <Button variant="ghost" size="icon" className="relative">
+              <Bell className="h-5 w-5" />
+              {totalAlerts > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-0.5 text-[9px] font-bold text-white">
+                  {totalAlerts > 99 ? "99+" : totalAlerts}
+                </span>
+              )}
+            </Button>
             <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-1.5">
               <div className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-xs font-bold text-white">{initial}</div>
               <div className="hidden text-xs sm:block">
