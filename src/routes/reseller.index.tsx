@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState, useEffect } from "react";
-import { Wifi, DollarSign, TrendingUp, Clock, CheckCircle2, AlertTriangle, ChevronRight } from "lucide-react";
+import { Wifi, DollarSign, TrendingUp, Clock, CheckCircle2, AlertTriangle, ChevronRight, X, AlertCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,6 +32,7 @@ function ResellerDashboard() {
   const allRecharges = useRecharges();
   const commissions = useCommissionConfigs();
   const [showChart, setShowChart] = useState(false);
+  const [alertDismissed, setAlertDismissed] = useState(false);
 
   useEffect(() => { setShowChart(true); }, []);
 
@@ -44,6 +45,10 @@ function ResellerDashboard() {
   const totalCommission = Math.round(totalRecharge * commRate / 100);
   const dueAmount = myRecharges.filter((r) => r.status === "due").reduce((s, r) => s + r.amount, 0);
   const activeMACs = myBindings.filter((b) => b.status === "active").length;
+
+  const urgentMACs = useMemo(() => myBindings.filter((b) => b.status === "expired" || b.status === "suspended"), [myBindings]);
+  const urgentRecharges = useMemo(() => myRecharges.filter((r) => r.status === "due" || r.status === "partial"), [myRecharges]);
+  const hasAlerts = urgentMACs.length > 0 || urgentRecharges.length > 0;
 
   const monthlyChart = useMemo(() => {
     const map: Record<string, { month: string; recharge: number; commission: number }> = {};
@@ -75,6 +80,73 @@ function ResellerDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Urgent alert banner */}
+      {hasAlerts && !alertDismissed && (
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-800/60 dark:bg-rose-950/30">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-600 dark:text-rose-400" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-rose-800 dark:text-rose-300">
+                জরুরি মনোযোগ প্রয়োজন — {urgentMACs.length + urgentRecharges.length}টি আইটেম
+              </p>
+              <div className="mt-3 space-y-3">
+                {urgentMACs.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-rose-700/70 dark:text-rose-400/70 mb-1.5">
+                      মেয়াদোত্তীর্ণ / স্থগিত MAC ({urgentMACs.length}টি)
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {urgentMACs.map((m) => (
+                        <button
+                          key={m.id}
+                          onClick={() => nav({ to: "/reseller/mac" })}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 shadow-sm transition hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-900/40 dark:text-rose-300 dark:hover:bg-rose-900/70"
+                        >
+                          <span className={`inline-block h-2 w-2 rounded-full flex-shrink-0 ${m.status === "expired" ? "bg-rose-500" : "bg-amber-500"}`} />
+                          {m.clientName}
+                          <span className="opacity-60">·</span>
+                          <span className="opacity-70">{m.status === "expired" ? "মেয়াদোত্তীর্ণ" : "স্থগিত"}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {urgentRecharges.length > 0 && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-rose-700/70 dark:text-rose-400/70 mb-1.5">
+                      বকেয়া / আংশিক রিচার্জ ({urgentRecharges.length}টি)
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {urgentRecharges.map((r) => (
+                        <button
+                          key={r.id}
+                          onClick={() => nav({ to: "/reseller/recharge" })}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 shadow-sm transition hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-900/40 dark:text-rose-300 dark:hover:bg-rose-900/70"
+                        >
+                          <span className={`inline-block h-2 w-2 rounded-full flex-shrink-0 ${r.status === "due" ? "bg-rose-500" : "bg-blue-500"}`} />
+                          {r.month}
+                          <span className="opacity-60">·</span>
+                          {bdt(r.amount)}
+                          <span className="opacity-60">·</span>
+                          <span className="opacity-70">{r.status === "due" ? "বকেয়া" : "আংশিক"}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+            <button
+              onClick={() => setAlertDismissed(true)}
+              className="flex-shrink-0 rounded-lg p-1 text-rose-500 transition hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-900/50"
+              aria-label="বন্ধ করুন"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
