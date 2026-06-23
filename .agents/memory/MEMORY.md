@@ -1,0 +1,1 @@
+- [useSyncExternalStore snapshot stability](sse-snapshot-stability.md) — getSnapshot must return the same reference on consecutive calls or React throws during re-renders.
