@@ -4,7 +4,7 @@ import { Wifi, DollarSign, TrendingUp, Clock, CheckCircle2, AlertTriangle, Chevr
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useMacBindings, useRecharges, useCommissionConfigs, updateRecharge } from "@/lib/use-mac-reseller";
+import { useMacBindings, useRecharges, useCommissionConfigs, updateRecharge, updateMacBinding } from "@/lib/use-mac-reseller";
 import { useResellerSession } from "@/lib/use-reseller-auth";
 import { bdt, toBn } from "@/lib/isp-data";
 import { toast } from "sonner";
@@ -35,8 +35,18 @@ function ResellerDashboard() {
   const [showChart, setShowChart] = useState(false);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [markingPaid, setMarkingPaid] = useState<Set<string>>(new Set());
+  const [activatingMac, setActivatingMac] = useState<Set<string>>(new Set());
 
   useEffect(() => { setShowChart(true); }, []);
+
+  const handleReactivateMac = (id: string, clientName: string) => {
+    setActivatingMac((prev) => new Set(prev).add(id));
+    setTimeout(() => {
+      updateMacBinding(id, { status: "active" });
+      setActivatingMac((prev) => { const s = new Set(prev); s.delete(id); return s; });
+      toast.success(`${clientName} — সক্রিয় করা হয়েছে`);
+    }, 600);
+  };
 
   const handleMarkPaid = (id: string, month: string) => {
     setMarkingPaid((prev) => new Set(prev).add(id));
@@ -108,18 +118,38 @@ function ResellerDashboard() {
                       মেয়াদোত্তীর্ণ / স্থগিত MAC ({urgentMACs.length}টি)
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {urgentMACs.map((m) => (
-                        <button
-                          key={m.id}
-                          onClick={() => nav({ to: "/reseller/mac" })}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 shadow-sm transition hover:bg-rose-100 dark:border-rose-700 dark:bg-rose-900/40 dark:text-rose-300 dark:hover:bg-rose-900/70"
-                        >
-                          <span className={`inline-block h-2 w-2 rounded-full flex-shrink-0 ${m.status === "expired" ? "bg-rose-500" : "bg-amber-500"}`} />
-                          {m.clientName}
-                          <span className="opacity-60">·</span>
-                          <span className="opacity-70">{m.status === "expired" ? "মেয়াদোত্তীর্ণ" : "স্থগিত"}</span>
-                        </button>
-                      ))}
+                      {urgentMACs.map((m) => {
+                        const loading = activatingMac.has(m.id);
+                        return (
+                          <div
+                            key={m.id}
+                            className="inline-flex items-stretch rounded-lg border border-rose-200 bg-white shadow-sm overflow-hidden dark:border-rose-700 dark:bg-rose-900/40"
+                          >
+                            <button
+                              onClick={() => nav({ to: "/reseller/mac" })}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-rose-700 transition hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-900/60"
+                            >
+                              <span className={`inline-block h-2 w-2 rounded-full flex-shrink-0 ${m.status === "expired" ? "bg-rose-500" : "bg-amber-500"}`} />
+                              {m.clientName}
+                              <span className="opacity-50">·</span>
+                              <span className="opacity-70">{m.status === "expired" ? "মেয়াদোত্তীর্ণ" : "স্থগিত"}</span>
+                            </button>
+                            <div className="w-px bg-rose-200 dark:bg-rose-700" />
+                            <button
+                              disabled={loading}
+                              onClick={() => handleReactivateMac(m.id, m.clientName)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+                              title="সক্রিয় করুন"
+                            >
+                              {loading
+                                ? <Loader2 className="h-3 w-3 animate-spin" />
+                                : <Check className="h-3 w-3" />
+                              }
+                              সক্রিয়
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
